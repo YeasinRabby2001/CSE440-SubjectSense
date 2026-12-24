@@ -6,6 +6,7 @@ Lab project for CSE440: Natural Language Processing II, BRAC University, Fall 20
 
 - [Notebook](notebook/Group2_24101120_24101093_23201145.ipynb)
 - [Report (PDF)](report/Group2_24101120_24101093_23201145.pdf)
+- [Live demo](https://huggingface.co/spaces/yeasin2003/SubjectSense)
 
 ## Results
 
