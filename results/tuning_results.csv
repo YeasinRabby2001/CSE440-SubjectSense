@@ -1,0 +1,69 @@
+Model,Representation,Settings,Val accuracy,Val macro F1
+Naive Bayes,TF-IDF,alpha=0.001,0.8278,0.7900
+Naive Bayes,TF-IDF,alpha=0.005,0.8338,0.7929
+Naive Bayes,TF-IDF,alpha=0.01,0.8355,0.7907
+Naive Bayes,TF-IDF,alpha=0.05,0.8232,0.7452
+Naive Bayes,TF-IDF,alpha=0.1,0.8062,0.7048
+Naive Bayes,TF-IDF,alpha=0.5,0.7226,0.5599
+Naive Bayes,TF-IDF,alpha=1.0,0.6633,0.4682
+Naive Bayes,Word2Vec,var_smoothing=1e-09,0.5933,0.5266
+Naive Bayes,Word2Vec,var_smoothing=0.01,0.5912,0.5250
+Naive Bayes,Word2Vec,var_smoothing=0.1,0.5687,0.4972
+Naive Bayes,GloVe,var_smoothing=1e-09,0.6293,0.5707
+Naive Bayes,GloVe,var_smoothing=0.01,0.6272,0.5637
+Naive Bayes,GloVe,var_smoothing=0.1,0.5988,0.5271
+Logistic Regression,TF-IDF,C=0.1,0.7129,0.6777
+Logistic Regression,TF-IDF,C=1,0.8308,0.7984
+Logistic Regression,TF-IDF,C=10,0.8554,0.8213
+Logistic Regression,TF-IDF,C=50,0.8579,0.8205
+Logistic Regression,Word2Vec,C=0.1,0.6777,0.6156
+Logistic Regression,Word2Vec,C=1,0.7087,0.6492
+Logistic Regression,Word2Vec,C=10,0.7159,0.6558
+Logistic Regression,Word2Vec,C=50,0.7125,0.6507
+Logistic Regression,GloVe,C=0.1,0.6976,0.6479
+Logistic Regression,GloVe,C=1,0.7142,0.6618
+Logistic Regression,GloVe,C=10,0.7103,0.6531
+Logistic Regression,GloVe,C=50,0.7078,0.6520
+Random Forest,TF-IDF,"trees=100, min_leaf=1",0.7642,0.7097
+Random Forest,TF-IDF,"trees=300, min_leaf=1",0.7731,0.7180
+Random Forest,TF-IDF,"trees=300, min_leaf=3",0.7277,0.6708
+Random Forest,Word2Vec,"trees=100, min_leaf=1",0.7328,0.6486
+Random Forest,Word2Vec,"trees=300, min_leaf=1",0.7392,0.6590
+Random Forest,Word2Vec,"trees=300, min_leaf=3",0.7332,0.6649
+Random Forest,GloVe,"trees=100, min_leaf=1",0.7422,0.6744
+Random Forest,GloVe,"trees=300, min_leaf=1",0.7545,0.6908
+Random Forest,GloVe,"trees=300, min_leaf=3",0.7400,0.6793
+SimpleRNN,GloVe,"units=64, lr=0.001, dropout=0.3",0.6802,0.6164
+SimpleRNN,GloVe,"units=128, lr=0.001, dropout=0.3",0.7273,0.6730
+SimpleRNN,Word2Vec,"units=128, lr=0.001, dropout=0.3",0.7282,0.6610
+SimpleRNN,GloVe,"units=128, lr=0.0005, dropout=0.5",0.7095,0.6497
+Bidirectional SimpleRNN,GloVe,"units=64, lr=0.001, dropout=0.3",0.7659,0.7135
+Bidirectional SimpleRNN,GloVe,"units=128, lr=0.001, dropout=0.3",0.7795,0.7262
+Bidirectional SimpleRNN,Word2Vec,"units=128, lr=0.001, dropout=0.3",0.7337,0.6634
+Bidirectional SimpleRNN,GloVe,"units=128, lr=0.0005, dropout=0.5",0.7125,0.6592
+GRU,GloVe,"units=64, lr=0.001, dropout=0.3",0.8164,0.7798
+GRU,GloVe,"units=128, lr=0.001, dropout=0.3",0.8295,0.7949
+GRU,Word2Vec,"units=128, lr=0.001, dropout=0.3",0.8202,0.7826
+GRU,GloVe,"units=128, lr=0.0005, dropout=0.5",0.8210,0.7870
+LSTM,GloVe,"units=64, lr=0.001, dropout=0.3",0.8244,0.7815
+LSTM,GloVe,"units=128, lr=0.001, dropout=0.3",0.8363,0.7941
+LSTM,Word2Vec,"units=128, lr=0.001, dropout=0.3",0.8219,0.7747
+LSTM,GloVe,"units=128, lr=0.0005, dropout=0.5",0.8244,0.7869
+Bidirectional GRU,GloVe,"units=64, lr=0.001, dropout=0.3",0.8376,0.8074
+Bidirectional GRU,GloVe,"units=128, lr=0.001, dropout=0.3",0.8397,0.8086
+Bidirectional GRU,Word2Vec,"units=128, lr=0.001, dropout=0.3",0.8435,0.8040
+Bidirectional GRU,GloVe,"units=128, lr=0.0005, dropout=0.5",0.8249,0.7885
+Bidirectional LSTM,GloVe,"units=64, lr=0.001, dropout=0.3",0.8422,0.8143
+Bidirectional LSTM,GloVe,"units=128, lr=0.001, dropout=0.3",0.8414,0.8118
+Bidirectional LSTM,Word2Vec,"units=128, lr=0.001, dropout=0.3",0.8376,0.8037
+Bidirectional LSTM,GloVe,"units=128, lr=0.0005, dropout=0.5",0.8452,0.8043
+BERT Base,BERT,"lr=2e-05, batch=32, epochs=3",0.8868,0.8368
+BERT Base,BERT,"lr=5e-05, batch=32, epochs=3",0.9101,0.8829
+BERT Base,BERT,"lr=3e-05, batch=16, epochs=3",0.9084,0.8852
+Ensemble,BERT + TF-IDF,BERT weight=0.3,0.9003,0.8763
+Ensemble,BERT + TF-IDF,BERT weight=0.4,0.9118,0.8917
+Ensemble,BERT + TF-IDF,BERT weight=0.5,0.9148,0.8922
+Ensemble,BERT + TF-IDF,BERT weight=0.6,0.9135,0.8902
+Ensemble,BERT + TF-IDF,BERT weight=0.7,0.9114,0.8890
+Ensemble,BERT + TF-IDF,BERT weight=0.8,0.9097,0.8860
+Ensemble,BERT + TF-IDF,BERT weight=0.9,0.9088,0.8850

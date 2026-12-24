@@ -1,0 +1,12 @@
+Model,Representation,Best settings,Accuracy,Macro F1,Weighted F1
+Ensemble,BERT + TF-IDF,BERT weight=0.5,0.9046,0.882,0.904
+BERT Base,BERT,"lr=3e-05, batch=16, epochs=3",0.8982,0.8685,0.898
+Logistic Regression,TF-IDF,C=10,0.8427,0.8043,0.8406
+Bidirectional LSTM,GloVe,"units=64, lr=0.001, dropout=0.3",0.8274,0.7898,0.8268
+Bidirectional GRU,GloVe,"units=128, lr=0.001, dropout=0.3",0.8219,0.7782,0.8224
+LSTM,GloVe,"units=128, lr=0.001, dropout=0.3",0.821,0.7733,0.8207
+Naive Bayes,TF-IDF,alpha=0.005,0.8181,0.7676,0.8128
+GRU,GloVe,"units=128, lr=0.001, dropout=0.3",0.8121,0.7671,0.8126
+Random Forest,TF-IDF,"trees=300, min_leaf=1",0.7697,0.7241,0.7717
+Bidirectional SimpleRNN,GloVe,"units=128, lr=0.001, dropout=0.3",0.7651,0.7146,0.7615
+SimpleRNN,GloVe,"units=128, lr=0.001, dropout=0.3",0.698,0.6413,0.6982
