@@ -8,6 +8,7 @@
 \IfFileExists{inconsolata.sty}{\usepackage{inconsolata}}{}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{colortbl}
 \usepackage{amsmath}
 \usepackage{array}
 \usepackage{tikz}
@@ -16,10 +17,10 @@
 \title{Subject Classification of Exam Questions:\\ A Comparison of Classical, Recurrent and Transformer Models}
 
 \author{
-  \textbf{Yeasin Arafat Rabby} \\ ID: 24101120 \And
-  \textbf{Mehedi Hasan Somoy} \\ ID: 24101093 \And
-  \textbf{Rakib Shahriar} \\ ID: 23201145 \AND
-  \normalfont CSE440: Natural Language Processing II, Group 2 \\ BRAC University
+  \textbf{Yeasin Arafat Rabby} \\ Student ID: 24101120 \And
+  \textbf{Mehedi Hasan Somoy} \\ Student ID: 24101093 \And
+  \textbf{Rakib Shahriar} \\ Student ID: 23201145 \AND
+  \normalfont Department of Computer Science and Engineering \\ BRAC University, Dhaka, Bangladesh \\ CSE440: Natural Language Processing II, Group 2
 }
 
 \emergencystretch=1.5em
@@ -27,35 +28,43 @@
 \maketitle
 
 \begin{abstract}
-We predict the academic subject of a multiple-choice exam question from its text. Our dataset has 15,707 questions in 17 subjects, taken from MMLU. Some questions share a reading passage, so we split the data in a way that keeps such questions on the same side. We compare TF-IDF, Word2Vec, GloVe and BERT representations with ten models: Naive Bayes, Logistic Regression, Random Forest, SimpleRNN, GRU, LSTM, the bidirectional versions of the three networks, and BERT Base. Fine-tuned BERT has the best test result of any single model, with 0.898 accuracy and 0.869 macro F1. Logistic Regression on TF-IDF is second with 0.804 macro F1, ahead of all six recurrent networks. SimpleRNN is last with 0.641. Averaging the probabilities of BERT and Logistic Regression gives 0.882 macro F1. Of BERT's 240 test errors, 44 are confusions among health, psychology and biology.
+A person who finds an interesting question often cannot say which subject it belongs to, and so does not know where to look for the answer. We predict the subject of a multiple-choice exam question from its text. Our dataset has 15,707 questions in 17 subjects, taken from MMLU. Some questions share a reading passage, and we keep these in the same split.
+
+We compare TF-IDF, Word2Vec, GloVe and BERT representations with three classical models, six recurrent networks and BERT Base, and tune each model with at least three configurations. Fine-tuned BERT is the best single model (accuracy 0.898, macro F1 0.869). Logistic Regression on TF-IDF is second (macro F1 0.804), ahead of all six recurrent networks. SimpleRNN is last (macro F1 0.641). Averaging the probabilities of BERT and Logistic Regression gives a macro F1 of 0.882. We also built a public web demo of the BERT model.
 \end{abstract}
 
 \section{Introduction}
 
-A question bank is easier to use when every question has a subject label. Teachers can then collect questions for one subject, and students can practise one subject at a time. Large question banks are often put together from many exams, and labelling thousands of questions by hand takes a long time. We test how well a model can do this labelling from the text of the question.
+Suppose a student reads the question ``What happens to the demand for tea when the price of coffee rises?'' and wants to learn the answer. The question mentions food and prices, but the topic to study is economics. Knowing the subject is the first step in finding the right book, course or teacher. Teachers have a related problem. Question banks are put together from many exams, and labelling thousands of questions by hand takes a long time.
 
-Some questions are easy. A question that mentions a \textit{defendant} is almost certainly about law. Others are hard for one of three reasons. The question may be very short: ``Which of the following is true?'' has no subject words at all, and only the answer options help. The subjects may overlap, as when a question about memory could come from a health exam or a psychology exam. Finally, some subjects have few examples. Our largest class has 2,265 questions and our smallest has 166.
+We train models to do this labelling. The input is a question joined with its four answer options, and the output is one of 17 subjects. The data comes The test used was from MMLU \citep{hendrycks2021mmlu}, which was made to assess language models' ability to answer exam questions. We disregard the proper answers and Use text only and the topic. After merging the original 57 subjects and removing duplicates, we have 15,707 questions.
 
-The task is single-label classification with 17 classes. The input is the question joined with its four answer options. The data comes from MMLU \citep{hendrycks2021mmlu}, which was made to test whether language models can answer exam questions. We ignore the correct answers and use only the text and the subject. After we merge the 57 MMLU subjects into 17 classes and remove duplicates, 15,707 questions remain.
+\subsection{Main Challenges}
 
-We ask three research questions:
+There are lots of questions that can be labelled easily. If a question has If the word is defendant, it's likely related to law. But A question such as ``Which of the following is true?'' Does not mention its topic. to work it out from the answer options.
 
-\begin{enumerate}
+There are even topics shared by some subjects. Memory is part of both psychology and health, so a question about It may be a part of the examination or from the students themselves. BERT, our best single model, mixed up these two classes more than any other pair.
+
+The class sizes are very different too. We have 2,265 philosophy questions and only 166 from engineering, so the models see few examples of engineering during training.
+
+\subsection{Research Questions}
+
+\begin{itemize}
 \itemsep0em
-\item[RQ1.] Which text representation works best: TF-IDF, averaged or sequential word embeddings, or BERT?
-\item[RQ2.] Do models that read the words in order do better than bag-of-words models? How much do gates, bidirectional reading and pre-training add?
-\item[RQ3.] Which questions are still classified wrongly, and are the errors related to class size, text length or overlap between subjects?
-\end{enumerate}
+\item \textbf{RQ1:} Which text representation works best for this task: TF-IDF, Word2Vec, GloVe or BERT?
+\item \textbf{RQ2:} Do models that read the words in order do better than models that ignore the order? How much do gates, bidirectional reading and pre-training add?
+\item \textbf{RQ3:} Which questions are still classified wrongly, and are the errors related to class size, text length or overlap between subjects?
+\end{itemize}
 
 \section{Related Work}
 
-\paragraph{Question classification.} \citet{li-roth-2002-learning} classified open-domain questions by the type of answer they expect, such as a person or a location, using two levels of labels. Our labels are school and university subjects, so a question about a person could belong to history, law or politics. The closest work to ours is by \citet{xu-etal-2020-multi}, who labelled 7,787 multiple-choice science exam questions with 406 detailed topics. A BERT-based model did better than earlier methods on their data, and the predicted topics also improved a question answering system. Their questions are all from science. Ours also include law, history, philosophy and the social sciences, but our labels are much broader.
+\citet{li-roth-2002-learning} classified questions by the type of answer they expect, such as a person or a location. Our labels are school and university subjects. The closest work to ours is by \citet{xu-etal-2020-multi}, who labelled 7,787 multiple-choice science questions with 406 detailed topics. A BERT-based model did better than earlier methods on their data. Their questions are all from science, while ours also include law, history and philosophy, with much broader labels.
 
-\paragraph{Classification in education.} \citet{venktesh2021tagrec} tagged questions with a subject--chapter--topic hierarchy. They compared the embedding of a question with the embeddings of the labels, so their system could also handle labels that were not in the training data. \citet{mohammed2020bloom} classified exam questions by the levels of Bloom's taxonomy, using a modified TF-IDF together with Word2Vec. They predicted the thinking skill that a question tests, and we predict its subject.
+Two papers classify questions for education. \citet{venktesh2021tagrec} tagged questions with a hierarchy of subject, chapter and topic by comparing question and label embeddings. \citet{mohammed2020bloom} predicted the level of Bloom's taxonomy that a question tests, using a modified TF-IDF with Word2Vec.
 
-\paragraph{Models for text classification.} \citet{mccallum1998comparison} compared two forms of Naive Bayes for text, one based on word presence and one on word counts. We use the second, multinomial form with TF-IDF values. \citet{wang2012baselines} found that adding bigrams gave steady gains for sentiment analysis but mixed results for topic classification. \citet{joulin2017bag} showed that a linear model on averaged word vectors was often as accurate as deep networks and much faster to train. Simple models are therefore a serious baseline for our task.
+For text classification in general, \citet{mccallum1998comparison} compared two forms of Naive Bayes, and we use the multinomial one. \citet{wang2012baselines} found that bigrams gave steady gains for sentiment analysis and mixed results for topic classification. \citet{joulin2017bag} showed that a linear model on averaged word vectors was often as accurate as deep networks and much faster to train.
 
-Recurrent networks read a text one word at a time \citep{elman1990finding}. Plain recurrent networks have difficulty learning dependencies between distant words \citep{bengio1994learning}. LSTM \citep{hochreiter1997lstm} and GRU \citep{cho2014gru} use gates to deal with this, and bidirectional networks \citep{schuster1997bidirectional} read the text from both ends. BERT \citep{devlin2019bert} uses the Transformer encoder \citep{vaswani2017attention} and is pre-trained on a large corpus before it is fine-tuned for a task. \citet{sun2019finetune} tested several ways to fine-tune BERT for text classification. We follow the simple approach of updating all weights with a small learning rate.
+Recurrent networks read a text one word at a time \citep{elman1990finding}, but plain ones have difficulty learning dependencies between distant words \citep{bengio1994learning}. LSTM \citep{hochreiter1997lstm} and GRU \citep{cho2014gru} use gates to deal with this, and bidirectional networks \citep{schuster1997bidirectional} read the text from both ends. BERT \citep{devlin2019bert} uses the Transformer encoder \citep{vaswani2017attention} and is pre-trained on a large corpus. \citet{sun2019finetune} tested several ways to fine-tune it for classification.
 
 \section{Methodology}
 
@@ -86,11 +95,9 @@ Figure~\ref{fig:pipeline} shows the steps from the raw data to the final test.
 \label{fig:pipeline}
 \end{figure}
 
-\subsection{Dataset}
+\subsection{Dataset and Split}
 
-\paragraph{Source and labels.} We loaded MMLU (\texttt{cais/mmlu}) with the Hugging Face Datasets library \citep{lhoest2021datasets}. It has four parts. The largest, \texttt{auxiliary\_train}, has 99,842 questions without subject labels, so we could not use it. We joined the other three (test, validation and dev) and got 15,858 questions from 57 subjects. Some of these subjects are the same field at two levels, for example \texttt{college\_physics} and \texttt{high\_school\_physics}. The MMLU authors provide a mapping from the 57 subjects to 17 broader ones, and we use it without changes (Appendix~\ref{app:labels}). There are no missing values. We removed 151 duplicates, meaning the same question with the same options, and kept \textbf{15,707} questions. No text has two different labels.
-
-\paragraph{Class distribution.} Figure~\ref{fig:classes} shows the size of each class. Philosophy is 13.6 times larger than engineering. A model that ignored engineering would lose only about one point of accuracy, so we choose models by macro F1, the plain average of the F1 scores of the 17 classes.
+We loaded MMLU (\texttt{cais/mmlu}) with the Hugging Face Datasets library \citep{lhoest2021datasets}. Its largest part, \texttt{auxiliary\_train}, has 99,842 questions without subject labels, so we could not use it. The other three parts (test, validation and dev) have 15,858 questions from 57 subjects. We merged these into 17 classes with the mapping that the MMLU authors provide\footnote{\raggedright\url{https://github.com/hendrycks/test/blob/master/categories.py}}. For example, \texttt{college\_physics} and \texttt{high\_school\_physics} both become physics. No values are missing. We removed 151 duplicates, That is, the same question and options.
 
 \begin{figure}[t]
 \centering
@@ -99,31 +106,68 @@ Figure~\ref{fig:pipeline} shows the steps from the raw data to the final test.
 \label{fig:classes}
 \end{figure}
 
-\paragraph{Text length.} A question with its options has 73.8 words on average. The median is 47, because a few texts are very long and the longest has 756 words. About 81\% of the texts have 100 words or fewer. Law and history texts are the longest (Figure~\ref{fig:length}). Law questions often describe a whole case, and many history questions begin with a reading passage.
+The class sizes are represented in figure~\ref{fig:classes}. Philosophy is It is 13.6 times the size of engineering! A model that ignored engineering would lose only about one point of accuracy, so we choose models by macro F1, the plain average of the F1 scores of the 17 classes.
+
+Several history questions can refer to the same passage. If one is in the training set and another is in the test set, the model has already seen most of the test text. We therefore put all texts with the same first 300 characters into one group. There are 217 groups with more than one question, covering 722 questions, and 684 of these are from history. A stratified group split keeps each group together and keeps the class proportions almost equal (Table~\ref{tab:split}).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Split} & \textbf{Questions} & \textbf{Share} & \textbf{Shared groups} \\
+\midrule
+Training & 10,991 & 70\% & -- \\
+Validation & 2,358 & 15\% & 0 \\
+Test & 2,358 & 15\% & 0 \\
+\midrule
+Total & 15,707 & 100\% & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Dataset split. The last column counts passage groups shared with the training set.}
+\label{tab:split}
+\end{table}
+
+\subsection{Text Length and Subject Words}
+
+A question with its options has 73.8 words on average and a median of 47. About 81\% of the texts have 100 words or fewer, and the longest has 756. Law and history texts are the longest (Figure~\ref{fig:length}), because law questions often describe a case and many history questions begin with a passage.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.97\textwidth]{figures/text_length.png}
+\includegraphics[width=0.86\textwidth]{figures/text_length.png}
 \caption{Text length in words: overall distribution (left) and by class, sorted by median (right).}
 \label{fig:length}
 \end{figure*}
 
-\paragraph{Word clouds.} Figure~\ref{fig:clouds} shows the most frequent words of six classes. \textit{Defendant} and \textit{contract} are typical of law, \textit{patient} of health, and \textit{speed} and \textit{mass} of physics. The word \textit{following} is large in most of the clouds because of exam phrases like ``which of the following'', and it tells us nothing about the subject. \textit{Cell} and \textit{protein} appear for both biology and health, so these two classes are easy to confuse.
+Table~\ref{tab:words} lists words that our Logistic Regression model connects most strongly with six classes, and Figure~\ref{fig:clouds} shows word clouds. Law and economics have clear words of their own. The word \textit{following} is large in most of the clouds because of exam phrases, and it tells us nothing about the subject. \textit{Cell} and \textit{protein} appear for both biology and health, so these two classes are easy to confuse.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lp{5.2cm}@{}}
+\toprule
+\textbf{Class} & \textbf{Words with the highest weights} \\
+\midrule
+chemistry & \textit{acid, reaction, electron, gas} \\
+law & \textit{law, defendant, contract, court} \\
+economics & \textit{gdp, price, marginal, demand} \\
+psychology & \textit{psychologist, behavior, score, client} \\
+engineering & \textit{oscillator, frequency, conductor, flip} \\
+other & \textit{auditor, percentage, stock, audit} \\
+\bottomrule
+\end{tabular}
+\caption{Four of the eight TF-IDF words with the highest Logistic Regression weights for six classes.}
+\label{tab:words}
+\end{table}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.86\textwidth]{figures/word_clouds.png}
+\includegraphics[width=0.74\textwidth]{figures/word_clouds.png}
 \caption{Word clouds for six of the 17 classes. Larger words are more frequent.}
 \label{fig:clouds}
 \end{figure*}
 
-\paragraph{Split.} Several history questions can refer to the same passage. If one of them is in the training set and another is in the test set, the model has already seen most of the test text. To prevent this, we put all texts with the same first 300 characters into one group. There are 217 groups with more than one question. They contain 722 questions, and 684 of these are from history. We used a stratified group split, which never separates a group and keeps the class proportions almost the same in each set. The training set has 10,991 questions, and the validation and test sets have 2,358 each.
-
 \subsection{Preprocessing}
 
-We tried three versions of the text. The raw version is unchanged. Light cleaning converts the text to lowercase, replaces each number with the word \texttt{num}, and removes punctuation and symbols. We kept a marker for numbers because a question with numbers is more likely to be about math, physics or accounting, although the exact value does not matter. Full cleaning does the same and also removes stop words and single letters and lemmatizes each word with WordNet \citep{miller1995wordnet}, using NLTK \citep{bird2009nltk}.
-
-We trained the same Logistic Regression model on TF-IDF features of each version (Table~\ref{tab:prep}). The macro F1 scores are within 0.004 of each other. TF-IDF already gives common words a low weight, so removing them changes little. We chose full cleaning for TF-IDF because it needs 62,446 features, about one third fewer than raw text.
+We tried three versions of the text. The raw version is unchanged. Light cleaning converts the text to lowercase, replaces each number with the word \texttt{num}, and removes punctuation and symbols. We The questions containing numbers were marked. numerals tend to be related to mathematics and physics. or accounting. Full cleaning also removes stop words and single letters, and it lemmatizes each word with WordNet \citep{miller1995wordnet} in NLTK \citep{bird2009nltk}.
 
 \begin{table}[t]
 \centering\small
@@ -142,25 +186,75 @@ Light, without options & 65,868 & 0.7897 & 0.7367 \\
 \label{tab:prep}
 \end{table}
 
-The last row of Table~\ref{tab:prep} shows what happens when we remove the answer options. Macro F1 falls from 0.824 to 0.737, a much bigger change than any cleaning step gives. All our models therefore read the options too.
-
-TF-IDF uses the fully cleaned text. Word2Vec, GloVe and the recurrent networks use light cleaning. For the networks we kept the stop words, since they are part of the word order. BERT gets the raw text because its own tokenizer converts it to lowercase and splits rare words into pieces.
+Table~\ref{tab:prep} compares the versions with the same Logistic Regression model. The three macro F1 scores are within 0.004 of each other, because TF-IDF already gives common words a low weight. We chose full cleaning for TF-IDF, since it needs about one third fewer features than raw text. Word2Vec, GloVe and the recurrent networks use light cleaning, and the networks keep the stop words because they are part of the word order. BERT gets the raw text, which its own tokenizer converts to lowercase and splits into word pieces.
 
 \subsection{Word Representations}
 
-\paragraph{TF-IDF} \citep{salton1988term} gives a high value to a term that is frequent in one text and rare in the others. We use single words and word pairs that occur in at least two training texts, with sublinear term frequency. The vocabulary comes from the training set only.
+\paragraph{TF-IDF} \citep{salton1988term} gives a high value to a term $t$ that is frequent in a text $d$ and rare in the other texts:
+\begin{equation}
+\text{tfidf}(t,d) = \left(1 + \log \text{tf}(t,d)\right)\left(1 + \log \tfrac{1+N}{1+\text{df}(t)}\right),
+\end{equation}
+where $N$ is the number of training texts and $\text{df}(t)$ is the number that contain $t$. Each text vector is then scaled to length 1. We use single words and word pairs found in at least two training texts, which gives 62,446 features.
 
-\paragraph{Word2Vec} \citep{mikolov2013efficient} learns a vector for each word from its neighbouring words. We trained the skip-gram version on our training texts with gensim \citep{rehurek2010gensim}. The vectors have 100 dimensions, the window is 5 words, the minimum count is 2 and we trained for 10 epochs. We looked at a few nearest neighbours as a check. For \textit{cell} they include \textit{diploid}, \textit{cytoplasm} and \textit{dna}, and for \textit{court} they include \textit{appellate} and \textit{mistrial}.
+\paragraph{Word2Vec} \citep{mikolov2013efficient} learns a vector for each word from its neighbouring words. We trained the skip-gram version on our training texts with gensim \citep{rehurek2010gensim}, with 100 dimensions, a window of 5, a minimum count of 2 and 10 epochs. For \textit{cell}, the nearest words include \textit{diploid}, \textit{cytoplasm} and \textit{dna}.
 
-\paragraph{GloVe} \citep{pennington2014glove} vectors were trained by their authors on 6 billion words from Wikipedia and Gigaword. We use the 100-dimensional vectors, the same size as our Word2Vec. GloVe has a vector for 93.4\% of the 28,991 different words in our training set. Our Word2Vec has one for 66.2\%, because it leaves out words that occur only once.
+\paragraph{GloVe} \citep{pennington2014glove} vectors were trained by their authors on 6 billion words. We use the 100-dimensional version. GloVe has a vector for 93.4\% of the 28,991 different words in our training set. Word2Vec has one for 66.2\%, because it leaves out words that occur only once.
 
-A classical model needs one fixed-size vector per question, so we remove the stop words and average the remaining word vectors. A recurrent network gets the vectors one by one. Its embedding layer starts from Word2Vec or GloVe and is updated during training.
+The classical models need one vector per question, so we remove the stop words and average the vectors $v_w$ of the remaining words $T$:
+\begin{equation}
+d = \frac{1}{|T|} \sum_{w \in T} v_w .
+\end{equation}
+The recurrent networks get the vectors one by one. Their embedding layer starts from Word2Vec or GloVe and is updated during training.
 
-\paragraph{BERT} produces a different vector for the same word in different sentences. \textit{Cell} can therefore have one vector in a biology question and another in a question about batteries. In Word2Vec and GloVe it always has the same vector.
+\paragraph{BERT} produces a different vector for the same word in different sentences, so \textit{cell} can have one vector in a biology question and another in a question about batteries.
 
-\subsection{Model Architectures}
+\subsection{Models}
 
-Table~\ref{tab:hyper} lists the hyperparameter values. For every model we trained all configurations on the training set, picked the one with the highest validation macro F1, and ran only that one on the test set. Appendix~\ref{app:tuning} has the scores of all 61 configurations.
+\paragraph{Naive Bayes} treats the words as independent once the class $c$ is known:
+\begin{equation}
+P(c \mid x) \propto P(c) \prod_{k=1}^{V} \left( \frac{N_{ck} + \alpha}{N_c + \alpha V} \right)^{x_k} .
+\end{equation}
+Here $x_k$ is the value of feature $k$, $N_{ck}$ is its total in class $c$, and $\alpha$ is the smoothing value. Word vectors have negative values, so there we use Gaussian Naive Bayes.
+
+\paragraph{Logistic Regression} learns one weight per feature and class, and softmax turns the scores into probabilities:
+\begin{equation}
+P(y=c \mid x) = \frac{\exp(w_c^\top x + b_c)}{\sum_{j=1}^{17} \exp(w_j^\top x + b_j)} .
+\end{equation}
+A small $C$ forces the weights to stay small.
+
+\paragraph{Random Forest} \citep{breiman2001random} is a vote of many decision trees. Each tree sees a random sample of the rows and random features at each split. All three classical models come from scikit-learn \citep{pedregosa2011scikit}.
+
+\paragraph{Recurrent networks.} We built six networks in TensorFlow \citep{abadi2016tensorflow}. Each one has an embedding layer, dropout, one recurrent layer, dropout again, and a softmax layer with 17 outputs. SimpleRNN replaces its hidden state at every word:
+\begin{equation}
+h_t = \tanh(W x_t + U h_{t-1} + b) .
+\end{equation}
+LSTM has a separate cell state $c_t$ and three gates, for forgetting ($f_t$), input ($i_t$) and output ($o_t$):
+\begin{align}
+f_t, i_t, o_t &= \sigma(W_{\ast} x_t + U_{\ast} h_{t-1} + b_{\ast}) , \\
+c_t &= f_t \odot c_{t-1} + i_t \odot \tilde{c}_t , \\
+h_t &= o_t \odot \tanh(c_t) .
+\end{align}
+Here $x_t$ is the word vector, $\sigma$ is the sigmoid function, and $\tilde{c}_t$ is the new information from the current word.
+GRU has two gates and no separate cell state. Its update gate $z_t$ mixes the old state with a new one:
+\begin{equation}
+h_t = z_t \odot h_{t-1} + (1 - z_t) \odot \tilde{h}_t .
+\end{equation}
+A bidirectional network runs one layer forwards and one backwards and joins their final states. Each network has about 2 million parameters, and most of them are in the embedding layer.
+
+\paragraph{BERT Base} has 12 layers, 12 attention heads and about 110 million parameters. Each head compares every word with every other word:
+\begin{equation}
+\text{Attention}(Q,K,V) = \text{softmax}\!\left( \frac{QK^\top}{\sqrt{d_k}} \right) V .
+\end{equation}
+We used the uncased model with Hugging Face Transformers \citep{wolf2020transformers} and PyTorch \citep{paszke2019pytorch}, added a classification layer, and updated all weights.
+
+\paragraph{Ensemble.} As an extra model we average the class probabilities of our two best models:
+\begin{equation}
+p = w\,p_{\text{BERT}} + (1-w)\,p_{\text{LR}} .
+\end{equation}
+
+\subsection{Training and Tuning}
+
+For every model we trained all configurations on the training set, picked the one with the highest validation macro F1, and ran only that one on the test set. Table~\ref{tab:hyper} lists the values we tried, and Appendix~\ref{app:tuning} has the validation scores of all configurations.
 
 \begin{table*}[t]
 \centering\small
@@ -185,31 +279,13 @@ Ensemble & BERT weight $w \in \{0.3, 0.4, \ldots, 0.9\}$ & $w=0.5$ \\
 \label{tab:hyper}
 \end{table*}
 
-\paragraph{Classical models.} We used scikit-learn \citep{pedregosa2011scikit}. Naive Bayes treats the words as independent once the class is known. With TF-IDF we use the multinomial version and tune the smoothing value $\alpha$. Word vectors have negative values, which the multinomial version does not accept, so there we use Gaussian Naive Bayes. Logistic Regression has one weight for each feature and class, and softmax turns the scores into probabilities. A small $C$ forces the weights to stay small. Random Forest \citep{breiman2001random} is a vote of many decision trees, each trained on a random sample of the rows and with random features at each split.
+The recurrent networks read the first 100 words of a text. We trained them with Adam \citep{kingma2015adam}, batches of 64, gradient clipping and dropout \citep{srivastava2014dropout}, for at most 25 epochs. Training stopped when validation accuracy had not improved for 4 epochs, and we kept the best weights. BERT reads the first 128 tokens, and about 20\% of the texts reach this limit. We trained it for 3 epochs with a weight decay of 0.01 and 100 warm-up steps.
 
-\paragraph{Recurrent models.} We built six networks in TensorFlow \citep{abadi2016tensorflow}. They differ only in the recurrent layer:
-\begin{center}\small
-Embedding $\rightarrow$ Dropout $\rightarrow$ Recurrent layer\\ $\rightarrow$ Dropout $\rightarrow$ Softmax (17 classes)
-\end{center}
-SimpleRNN has one hidden state, which it replaces at every word:
+Logistic Regression, Random Forest and the recurrent networks use class weights,
 \begin{equation}
-h_t = \tanh(W x_t + U h_{t-1} + b).
+w_c = \frac{N}{17 \cdot N_c} ,
 \end{equation}
-GRU has an update gate and a reset gate that control how much of the old state is kept. LSTM has three gates and a separate cell state,
-\begin{equation}
-c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t ,
-\end{equation}
-where the forget gate $f_t$ decides what to keep and the input gate $i_t$ decides what to add. A bidirectional model runs one layer forwards and one backwards and joins their final states. The embedding layer has 19,188 rows of 100 values, so each network has about 2 million parameters and most of them are embeddings. The recurrent layer has 29 thousand parameters in our SimpleRNN and 177 thousand in our Bidirectional GRU.
-
-We cut or pad every text to 100 words and mask the padding. We use Adam \citep{kingma2015adam} with a batch size of 64, gradient clipping at norm 1, and dropout \citep{srivastava2014dropout}. Training runs for at most 25 epochs and stops when validation accuracy has not improved for 4 epochs. We then go back to the best weights. Every network was trained with the same four configurations. B and C differ only in the embedding, so together they compare GloVe with Word2Vec.
-
-\paragraph{BERT Base.} We used the uncased model, which has 12 layers, 12 attention heads, a hidden size of 768 and about 110 million parameters, with Hugging Face Transformers \citep{wolf2020transformers} and PyTorch \citep{paszke2019pytorch}. We added a classification layer and updated all weights for 3 epochs, with a weight decay of 0.01 and 100 warm-up steps. Texts are cut at 128 tokens. About 20\% of the training texts reach this limit. We had no GPU, and training one configuration took between 40 and 45 minutes.
-
-\paragraph{Ensemble.} We also tried a weighted average of the class probabilities of our two best models, $p = w\,p_{\text{BERT}} + (1-w)\,p_{\text{LR}}$. The weight $w$ was chosen on the validation set.
-
-\paragraph{Class weights.} In Logistic Regression, Random Forest and the recurrent networks, an error on a small class costs more than an error on a large one. Naive Bayes and BERT were trained without class weights.
-
-\paragraph{Other tools.} We handled the data with pandas \citep{mckinney2010pandas} and NumPy \citep{harris2020numpy}. The plots were made with Matplotlib \citep{hunter2007matplotlib} and seaborn \citep{waskom2021seaborn}, and the word clouds with the word\_cloud package \citep{mueller-wordcloud}.
+where $N_c$ is the size of class $c$. They range from 0.41 for philosophy to 5.67 for engineering, so an error on a small class costs more. Naive Bayes and BERT were trained without them.
 
 \section{Results}
 
@@ -224,31 +300,90 @@ Naive Bayes & TF-IDF & 0.7929 & 0.8181 & 0.7676 & 0.8128 \\
 Logistic Regression & TF-IDF & 0.8213 & 0.8427 & 0.8043 & 0.8406 \\
 Random Forest & TF-IDF & 0.7180 & 0.7697 & 0.7241 & 0.7717 \\
 \midrule
-SimpleRNN & GloVe & 0.6730 & 0.6980 & 0.6413 & 0.6982 \\
+\rowcolor{red!9} SimpleRNN & GloVe & 0.6730 & 0.6980 & 0.6413 & 0.6982 \\
 GRU & GloVe & 0.7949 & 0.8121 & 0.7671 & 0.8126 \\
 LSTM & GloVe & 0.7941 & 0.8210 & 0.7733 & 0.8207 \\
 Bidirectional SimpleRNN & GloVe & 0.7262 & 0.7651 & 0.7146 & 0.7615 \\
 Bidirectional GRU & GloVe & 0.8086 & 0.8219 & 0.7782 & 0.8224 \\
 Bidirectional LSTM & GloVe & 0.8143 & 0.8274 & 0.7898 & 0.8268 \\
 \midrule
-BERT Base & Contextual & \textbf{0.8852} & \textbf{0.8982} & \textbf{0.8685} & \textbf{0.8980} \\
+\rowcolor{blue!9} BERT Base & Contextual & \textbf{0.8852} & \textbf{0.8982} & \textbf{0.8685} & \textbf{0.8980} \\
 \midrule
 \textit{Ensemble (BERT + Log.\ Reg.)} & \textit{Contextual + TF-IDF} & \textit{0.8922} & \textit{0.9046} & \textit{0.8820} & \textit{0.9040} \\
 \bottomrule
 \end{tabular}
-\caption{Final comparison of all models with their best configuration, on 2,358 test questions. Bold marks the best single model. The ensemble is an extra model that combines two of the others.}
+\caption{Final comparison of all models with their optimum configuration, on 2,358 test questions. Blue marks the best single model and red the worst. The ensemble is an additional model, which is a mix of two models.}
 \label{tab:main}
 \end{table*}
 
-\subsection{Overall Comparison}
+Table~\ref{tab:main} compares all models on the 2,358 test questions. Appendix~\ref{app:reports} has the full classification reports, and Appendix~\ref{app:cm} has a chart of these scores and the other confusion matrices.
 
-Table~\ref{tab:main} has the test results. Appendix~\ref{app:reports} has a chart of the same scores and the full classification reports. BERT has the best scores of the ten models, with 0.898 accuracy and 0.869 macro F1. Logistic Regression with TF-IDF is second, 0.064 lower in macro F1. SimpleRNN is last, at 0.641.
+\subsection{Classical Models}
 
-To judge how large these differences are, we computed approximate 95\% intervals for accuracy on 2,358 questions. They are $\pm$1.2 points for BERT and $\pm$1.5 points for Logistic Regression. BERT is 5.6 points ahead, so its lead is not explained by the choice of test questions. Naive Bayes, GRU, LSTM and Bidirectional GRU are all within one point of each other in accuracy, and we do not claim an order among them.
+Logistic Regression with TF-IDF is the best classical model (macro F1 0.804), followed by Naive Bayes (0.768) and Random Forest (0.724). Each split in a Random Forest looks at a small random part of the 62,446 features, and in any one question almost all of them are zero. Many splits probably have nothing useful to choose from.
 
-The ensemble reaches 0.905 accuracy and 0.882 macro F1. It gets about 15 more questions right than BERT, which is inside the interval above, and we did not run a significance test. Its macro F1 gains more than its accuracy because small classes improve. F1 rises from 0.77 to 0.84 for geography and from 0.72 to 0.76 for engineering.
+\subsection{Recurrent Networks}
 
-\subsection{Effect of the Representation (RQ1)}
+SimpleRNN is the weakest of all models (0.641). With the same settings, GRU has 0.767 and LSTM has 0.773. SimpleRNN rewrites its state at every word and can lose what it read at the start, while the gates let the other two keep it. Reading in both directions adds 0.073 for SimpleRNN, 0.017 for LSTM and 0.011 for GRU. The backward layer finishes at the first word, so the beginning of the text is still fresh in its final state. This helps SimpleRNN most because it forgets most.
+
+\subsection{BERT and the Ensemble}
+
+BERT is the best single model, with 0.898 accuracy and 0.869 macro F1. This is 0.064 above Logistic Regression and 0.079 above Bidirectional LSTM. Table~\ref{tab:bert} shows its scores for each class. Law, history and philosophy have an F1 of 0.96 or more. Engineering is the lowest, with 0.72.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcccr}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{N} \\
+\midrule
+biology & 0.79 & 0.81 & 0.80 & 77 \\
+business & 0.86 & 0.84 & 0.85 & 75 \\
+chemistry & 0.80 & 0.94 & 0.87 & 52 \\
+computer science & 0.89 & 0.90 & 0.89 & 69 \\
+culture & 0.79 & 0.82 & 0.81 & 56 \\
+economics & 0.94 & 0.94 & 0.94 & 126 \\
+engineering & 0.85 & 0.63 & 0.72 & 27 \\
+geography & 0.83 & 0.73 & 0.77 & 33 \\
+health & 0.89 & 0.83 & 0.86 & 264 \\
+history & 0.97 & 0.94 & 0.95 & 158 \\
+law & 0.98 & 0.97 & 0.98 & 297 \\
+math & 0.95 & 0.96 & 0.95 & 180 \\
+other & 0.82 & 0.81 & 0.82 & 196 \\
+philosophy & 0.95 & 0.97 & 0.96 & 340 \\
+physics & 0.86 & 0.92 & 0.89 & 106 \\
+politics & 0.82 & 0.88 & 0.85 & 110 \\
+psychology & 0.83 & 0.86 & 0.85 & 192 \\
+\midrule
+macro avg & 0.87 & 0.87 & 0.87 & 2358 \\
+weighted avg & 0.90 & 0.90 & 0.90 & 2358 \\
+\bottomrule
+\end{tabular}
+\caption{Test scores of BERT for each class. N is the number of test questions.}
+\label{tab:bert}
+\end{table}
+
+The ensemble reaches 0.905 accuracy and 0.882 macro F1 with $w=0.5$. It gets about 15 more questions right than BERT. An approximate 95\% interval for BERT's accuracy is $\pm$1.2 points, so this gain could be chance, and we did not run a significance test. BERT's lead of 5.6 points over Logistic Regression is much larger than the interval.
+
+\subsection{Best and Worst Configurations}
+
+Naive Bayes was the most sensitive to tuning. With $\alpha=1$, the default in scikit-learn, its validation macro F1 is 0.468, and with $\alpha=0.005$ it is 0.793. Logistic Regression goes from 0.678 with $C=0.1$ to 0.821 with $C=10$.
+
+Five of the six recurrent networks were better with 128 units than with 64. All six overfit, as the training curves in our notebook show. In the gated networks, training accuracy passes 0.95 while validation accuracy stays near 0.83. For BERT, a learning rate of $2{\times}10^{-5}$ with a batch size of 32 gave 0.837, and the other two settings gave 0.883 and 0.885. Its validation macro F1 was still rising in the third epoch, so we probably stopped too early.
+
+\subsection{Ablation Studies}
+
+We change one part of the pipeline at a time to see how much it matters.
+
+\paragraph{Answer options.} Without the option, the macro F1 of Logistic Regression fall from 0.824 to 0.737 (Table~\ref{tab:prep}). No cleaning step changes the score this much.
+
+\paragraph{Class weights.} Without class weights, the macro, The F1 score of Logistic Regression decreases from 0.821 to 0.800.
+
+\paragraph{Template questions.} Many philosophy questions come from the subject \texttt{moral\_scenarios} and start with the same fixed sentence, which any model can learn. Without these 159 test questions, accuracy falls by 0.7 to 2.2 points for every model. BERT is still first (0.891) and SimpleRNN is still last.
+
+\section{Discussion and Error Analysis}
+
+\subsection{Why TF-IDF Beats Averaged Embeddings (RQ1)}
 
 \begin{table}[t]
 \centering\small
@@ -273,44 +408,24 @@ Bi-LSTM & -- & 0.804 & \textbf{0.814} \\
 \label{tab:repr}
 \end{table}
 
-Table~\ref{tab:repr} gives the best validation macro F1 of each model with each representation. All three classical models are best with TF-IDF. The difference is 0.159 for Logistic Regression and 0.222 for Naive Bayes when we compare TF-IDF with GloVe. Often one or two words decide the subject, and TF-IDF has a separate feature for each word. In an average over 40 or 50 words, those two words have little effect. The features with the largest Logistic Regression weights fit this explanation. They include \textit{defendant}, \textit{contract} and \textit{court} for law, \textit{gdp} and \textit{price} for economics, and \textit{acid} and \textit{reaction} for chemistry.
+All three classical models are best with TF-IDF (Table~\ref{tab:repr}). Often one or two words decide the subject, and TF-IDF has a separate feature for each word. In an average over 40 or 50 words, those two words have little effect. GloVe is better than Word2Vec for all nine models. It was trained on much more text and covers more of our words, and we think these are the main reasons. BERT, whose vectors depend on the sentence, is better than all of them.
 
-GloVe has a higher macro F1 than Word2Vec for all nine models. This is also true for the six networks when we compare only configurations B and C. GloVe was trained on much more text and covers more of our words, and we think these are the main reasons. The difference is between 0.005 and 0.019 for the four gated networks. Their embedding layer is updated during training, which may make the starting vectors less important.
+\subsection{Does Word Order Help? (RQ2)}
 
-\subsection{Effect of the Architecture (RQ2)}
+Logistic Regression knows only single words and word pairs, yet it has a higher test macro F1 than every recurrent network. The nearest is Bidirectional LSTM (0.790 against 0.804). The words themselves seem to carry most of the information in this task. We also have only about 11,000 training questions, and the networks might do better with more. BERT reads the whole sentence too, but it has already learned from a large amount of English text.
 
-\paragraph{Word order.} Logistic Regression sees single words and word pairs and has no other information about word order. It still has a higher test macro F1 than every recurrent network. The nearest one is Bidirectional LSTM, with 0.790 against 0.804. The words themselves seem to carry most of the information in this task. We also have only about 11,000 training questions, and the networks might do better with more.
-
-\paragraph{Gates.} SimpleRNN has a test macro F1 of 0.641. With the same settings, GRU has 0.767 and LSTM has 0.773. This is the largest improvement we got from any change to the recurrent layer. SimpleRNN rewrites its state at every word and can lose what it read at the start of the text.
-
-\paragraph{Bidirectional reading.} Reading in both directions adds 0.073 for SimpleRNN, 0.017 for LSTM and 0.011 for GRU. The backward layer finishes at the first word, so the beginning of the text is still fresh in its final state. This helps SimpleRNN most because it forgets most.
-
-\paragraph{Pre-training.} BERT is 0.079 above Bidirectional LSTM in test macro F1. It has already learned from a large amount of English text. Our recurrent networks start with word vectors only and learn the rest from our training set.
-
-\paragraph{Random Forest.} This is the weakest classical model. Each split in a tree looks at a small random part of the 62,446 TF-IDF features, and in any one question almost all of them are zero. Many splits probably have nothing useful to choose from.
-
-\subsection{Best and Worst Configurations}
-
-Naive Bayes was the most sensitive to its hyperparameter. With $\alpha=1$, the default in scikit-learn, its validation macro F1 is 0.468. With $\alpha=0.005$ it is 0.793. Logistic Regression has 0.678 with $C=0.1$, 0.798 with $C=1$ and 0.821 with both $C=10$ and $C=50$.
-
-Five of the six recurrent networks were better with 128 units than with 64. Bidirectional LSTM was the exception, and there the difference is only 0.003. Configuration D has a lower learning rate and a dropout of 0.5, and it was never the best one. All six networks overfit (Appendix~\ref{app:curves}). In the gated networks, training accuracy passes 0.95 while validation accuracy stays near 0.83.
-
-For BERT, a learning rate of $2{\times}10^{-5}$ with a batch size of 32 gave 0.837, and the other two settings gave 0.883 and 0.885. Validation macro F1 was still rising in the third epoch in all three runs. We probably stopped too early.
-
-\subsection{Error Analysis (RQ3)}
+\subsection{Where the Models Fail (RQ3)}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/confusion_main.pdf}
-\caption{Test confusion matrices of the best and worst single models. Numbers are question counts, and empty cells are zero. Colour shows the share of each true class, so small classes stay visible.}
+\caption{Test confusion matrices of the best and worst single models. The numbers indicate questions, and empty cells are zero. The colour of each cell represents the percentage of the actual class, meaning that small classes remain visible.}
 \label{fig:cm}
 \end{figure*}
 
-\paragraph{Overlap between subjects.} Figure~\ref{fig:cm} shows the confusion matrices of BERT and SimpleRNN, and Appendix~\ref{app:cm} has the other nine. BERT makes 240 errors. The most frequent are health predicted as psychology (16) and as biology (10), psychology predicted as health (9), and biology predicted as health (8). SimpleRNN makes 712 errors. It predicts 22 of the 69 computer science questions as math, and BERT does this for 3.
+BERT makes 240 errors and SimpleRNN makes 712 (Figure~\ref{fig:cm}). BERT's most frequent errors are health predicted as psychology (16) and as biology (10), psychology predicted as health (9), and biology predicted as health (8). SimpleRNN predicts 22 of the 69 computer science questions as math, and BERT does this for 3.
 
-We looked at eight randomly chosen BERT errors. For some of them the prediction is reasonable. A question that starts ``According to Hobbes, peace is the first law of nature'' is from a law exam, and BERT predicted philosophy. A question on the meaning of collective security is also from law, and BERT predicted politics. A statistics question about beer and reaction time was predicted as psychology. A person without the exam paper might give the same answers.
-
-\paragraph{Class size.} Engineering is the smallest class and has BERT's lowest F1, 0.72. Six of its 27 test questions were predicted as physics. Small size alone does not explain low scores, because chemistry is the third smallest class and has 0.87. The class ``other'' is the fourth largest and has only 0.82. It mixes accounting with global facts and miscellaneous questions, so it has no vocabulary of its own. Class weights did help: without them, the validation macro F1 of Logistic Regression drops from 0.821 to 0.800. Appendix~\ref{app:perclass} has the F1 of each class for every model.
+\paragraph{Class size.} Engineering is the smallest class, and 6 of its 27 test questions were predicted as physics. Small size alone does not explain low scores, because chemistry is the third smallest class and has an F1 of 0.87. The class ``other'' is the fourth largest and has only 0.82. It mixes accounting with global facts, so it has no vocabulary of its own.
 
 \begin{table}[t]
 \centering\small
@@ -329,21 +444,48 @@ Over 100 & 442 & 0.824 & 0.957 & 0.955 & 0.975 \\
 \label{tab:length}
 \end{table}
 
-\paragraph{Text length.} All four models in Table~\ref{tab:length} are most accurate on texts of more than 100 words, although the networks and BERT do not read these texts to the end. Many of the long texts are law and history questions, which are easy to recognise. On texts of 25 words or fewer, BERT has 0.855 accuracy and Logistic Regression has 0.761. This is where BERT's advantage is largest.
+\paragraph{Text length.} All models in Table~\ref{tab:length} are most accurate on texts of more than 100 words, many of which are law and history questions. BERT's advantage over Logistic Regression is largest on texts of 25 words or fewer (0.855 against 0.761).
 
-\paragraph{Template questions.} Many philosophy questions come from the MMLU subject \texttt{moral\_scenarios}, and they start with the same fixed sentence. Any model can learn this sentence, so we also measured accuracy without the 159 test questions of this subject. Accuracy falls for every model, by 0.7 to 2.2 points. BERT is still first, with 0.891, and SimpleRNN is still last.
+\subsection{Examples of Errors}
 
-\paragraph{New questions.} We wrote four questions ourselves and gave them to BERT. It was right on three. The fourth was ``What happens to the demand for tea when the price of coffee rises?'', and BERT answered ``other'' with a probability of 0.98. The correct subject is economics. We typed the question without answer options, and BERT had only seen questions with options, which may be the cause. The example also shows that a high probability from this model can be wrong.
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{@{}p{7.2cm}llp{4.2cm}@{}}
+\toprule
+\textbf{Start of the question} & \textbf{True} & \textbf{Predicted} & \textbf{Possible reason} \\
+\midrule
+``According to Hobbes, peace is the first law of nature because of which of the following situations?'' & law & philosophy & Hobbes was a philosopher. \\[2pt]
+``What is the meaning of collective security?'' & law & politics & The topic belongs to international law and to politics. \\[2pt]
+``To study the effect of alcohol on reaction time, subjects were randomly selected and given three beers to consume.'' & math & psychology & A statistics question that describes a psychology experiment. \\
+\midrule
+``What happens to the demand for tea when the price of coffee rises?'' & economics & other & Our own question, typed without options. \\
+\bottomrule
+\end{tabular}
+\caption{Examples of BERT's errors. The first three are test questions.}
+\label{tab:errors}
+\end{table*}
+
+Table~\ref{tab:errors} shows four of BERT's errors. In the first three, the predicted subject also is a reasonable answer, a person who does not have the exam paper could choose it. The last is an inquiry that we typed ourselves with no choice of answers. BERT answered ``other'' with a probability of 0.98. It had only seen questions with options during training, which may be the cause.
+
+\section{Live Demo}
+
+We built a web page, SubjectSense\footnote{\raggedright Demo: \url{https://huggingface.co/spaces/yeasin2003/SubjectSense}. \newline Code: \url{https://github.com/YeasinRabby2001/CSE440-SubjectSense}.}, where a user types a question with its options and sees the three most likely subjects with their probabilities. It is written with Gradio and hosted on Hugging Face Spaces. If any option is missing, the page asks for it, because of the error on the tea question.
+
+We had not saved the BERT model from our experiments, so we trained it again for the demo with the same settings, this time on a GPU. The new model has a validation macro F1 of 0.873, against 0.885 for the original. All results in this report come from the original model.
 
 \section{Conclusion}
 
-On this dataset, TF-IDF was the best representation for the classical models, and GloVe was better than Word2Vec trained on our own texts. Logistic Regression with TF-IDF scored 0.804 macro F1, more than any of the six recurrent networks. Gates and bidirectional reading both improved SimpleRNN, but only BERT did better than Logistic Regression. BERT's errors are mostly between subjects that overlap, and it is weakest on engineering, our smallest class.
+BERT classified 89.8\% of the test questions correctly, the best result of our ten models. Logistic Regression with TF-IDF was second and did better than all six recurrent networks. Gates and bidirectional reading improved SimpleRNN, which was still the weakest type of network. TF-IDF was the best representation for the classical models, and GloVe was better than Word2Vec trained on our own texts. BERT's errors are mostly between subjects that overlap, and it is weakest on engineering, our smallest class.
 
-For a real question bank we would use BERT, since training it for 40 to 45 minutes on a CPU is acceptable for a model that is trained once. Logistic Regression with TF-IDF is 5.6 points less accurate, but it is simpler and its weights show why it chose a subject.
+\subsection{Limitations and Future Work}
 
-\paragraph{Limitations.} We trained each configuration once, with one random seed. We tried only three settings for BERT. The recurrent networks read the first 100 words of a text and BERT reads the first 128 tokens. The label tells us which exam a question came from, and as the Hobbes example shows, another subject can also be a fair answer. All questions are in English.
+We trained each configuration once, with one random seed, and tried only three settings for BERT. The networks and BERT do not read long texts to the end. A label tells us which exam a question came from, and another subject can also be a fair answer. Questions are all in English.
 
-\paragraph{Future work.} The first step would be to repeat the runs with several seeds and to train BERT for more than three epochs. We would also train BERT with class weights and compare it with RoBERTa \citep{liu2019roberta}. Training on questions both with and without their options might fix the error on the tea question. A question bank would also need finer labels, so we would like to try all 57 original subjects.
+Then we would repeat the runs using a number of different seeds, do more epochs of training BERT with class weights, and compare it with RoBERTa \citep{liu2019roberta}. Training on questions with and without options might fix the error on the tea question. A question bank would also need finer labels, such as the original 57 subjects.
+
+\section*{Ethical Considerations}
+
+The dataset is public and has no personal data that we know of. A wrong subject label could send a student to the wrong material, and the model can be wrong with a high probability. A teacher should check the labels before they are used in a real question bank.
 
 \bibliography{references}
 
@@ -351,220 +493,12 @@ For a real question bank we would use BERT, since training it for 40 to 45 minut
 \onecolumn
 \raggedbottom
 
-\section{Member Contributions}
-\label{app:contrib}
-\begin{center}\small
-\begin{tabular}{@{}lp{11.2cm}@{}}
-\toprule
-\textbf{Member} & \textbf{Work in the project} \\
-\midrule
-Yeasin Arafat Rabby & Problem definition, data loading, EDA, data split, preprocessing, TF-IDF comparison \\
-Mehedi Hasan Somoy & Naive Bayes, Word2Vec, GloVe, Logistic Regression, Random Forest, SimpleRNN, Bidirectional SimpleRNN \\
-Rakib Shahriar & GRU, LSTM, Bidirectional GRU, Bidirectional LSTM, BERT Base, ensemble, final comparison \\
-\bottomrule
-\end{tabular}
-\end{center}
+\section{Environment and Availability}
+\label{app:env}
+The experiments ran in Python 3.13 on a CPU, and one BERT configuration took between 40 and 45 minutes to train. The random seed is 42. We handled the data with pandas \citep{mckinney2010pandas} and NumPy \citep{harris2020numpy}. The plots were made with Matplotlib \citep{hunter2007matplotlib} and seaborn \citep{waskom2021seaborn}, and the word clouds with the word\_cloud package \citep{mueller-wordcloud}.
 
-\section{Mapping from MMLU Subjects to the 17 Classes}
-\label{app:labels}
-The mapping is the official one from \url{https://github.com/hendrycks/test/blob/master/categories.py}.
-\begin{center}\small
-\begin{tabular}{@{}lp{12cm}@{}}
-\toprule
-\textbf{Class} & \textbf{Original MMLU subjects} \\
-\midrule
-biology & college biology, high school biology \\
-business & business ethics, management, marketing \\
-chemistry & college chemistry, high school chemistry \\
-computer science & college computer science, computer security, high school computer science, machine learning \\
-culture & human sexuality, sociology \\
-economics & econometrics, high school macroeconomics, high school microeconomics \\
-engineering & electrical engineering \\
-geography & high school geography \\
-health & anatomy, clinical knowledge, college medicine, human aging, medical genetics, nutrition, professional medicine, virology \\
-history & high school european history, high school us history, high school world history, prehistory \\
-law & international law, jurisprudence, professional law \\
-math & abstract algebra, college mathematics, elementary mathematics, high school mathematics, high school statistics \\
-other & global facts, miscellaneous, professional accounting \\
-philosophy & formal logic, logical fallacies, moral disputes, moral scenarios, philosophy, world religions \\
-physics & astronomy, college physics, conceptual physics, high school physics \\
-politics & high school government and politics, public relations, security studies, us foreign policy \\
-psychology & high school psychology, professional psychology \\
-\bottomrule
-\end{tabular}
-\end{center}
+The code, the notebook with all outputs and the result tables are at \url{https://github.com/YeasinRabby2001/CSE440-SubjectSense}. The live demo is at \url{https://huggingface.co/spaces/yeasin2003/SubjectSense}.
 
-\section{Per-Class F1 on the Test Set}
-\label{app:perclass}
-\begin{center}\small
-\setlength{\tabcolsep}{4.6pt}
-\begin{tabular}{lccccccccccc}
-\toprule
-\textbf{Class} & \textbf{Ens.} & \textbf{BERT} & \textbf{LR} & \textbf{BiLSTM} & \textbf{BiGRU} & \textbf{LSTM} & \textbf{NB} & \textbf{GRU} & \textbf{RF} & \textbf{BiRNN} & \textbf{RNN} \\
-\midrule
-biology & 0.81 & 0.80 & 0.79 & 0.70 & 0.69 & 0.68 & 0.76 & 0.65 & 0.73 & 0.64 & 0.63 \\
-business & 0.86 & 0.85 & 0.76 & 0.78 & 0.77 & 0.74 & 0.71 & 0.72 & 0.65 & 0.68 & 0.67 \\
-chemistry & 0.88 & 0.87 & 0.85 & 0.80 & 0.78 & 0.82 & 0.82 & 0.82 & 0.88 & 0.71 & 0.58 \\
-computer science & 0.91 & 0.89 & 0.87 & 0.80 & 0.82 & 0.76 & 0.84 & 0.79 & 0.71 & 0.78 & 0.58 \\
-culture & 0.85 & 0.81 & 0.66 & 0.62 & 0.57 & 0.57 & 0.57 & 0.57 & 0.51 & 0.48 & 0.37 \\
-economics & 0.95 & 0.94 & 0.92 & 0.87 & 0.89 & 0.89 & 0.92 & 0.87 & 0.84 & 0.82 & 0.80 \\
-engineering & 0.76 & 0.72 & 0.55 & 0.64 & 0.58 & 0.57 & 0.55 & 0.57 & 0.39 & 0.52 & 0.41 \\
-geography & 0.84 & 0.77 & 0.77 & 0.74 & 0.65 & 0.65 & 0.60 & 0.66 & 0.62 & 0.64 & 0.57 \\
-health & 0.87 & 0.86 & 0.82 & 0.78 & 0.78 & 0.79 & 0.80 & 0.77 & 0.69 & 0.70 & 0.66 \\
-history & 0.96 & 0.95 & 0.91 & 0.92 & 0.93 & 0.94 & 0.85 & 0.92 & 0.90 & 0.88 & 0.72 \\
-law & 0.98 & 0.98 & 0.94 & 0.93 & 0.92 & 0.94 & 0.91 & 0.92 & 0.94 & 0.90 & 0.84 \\
-math & 0.95 & 0.95 & 0.89 & 0.86 & 0.86 & 0.86 & 0.87 & 0.82 & 0.82 & 0.80 & 0.74 \\
-other & 0.82 & 0.82 & 0.65 & 0.69 & 0.66 & 0.62 & 0.58 & 0.63 & 0.51 & 0.55 & 0.49 \\
-philosophy & 0.96 & 0.96 & 0.94 & 0.93 & 0.94 & 0.93 & 0.92 & 0.93 & 0.89 & 0.90 & 0.84 \\
-physics & 0.89 & 0.89 & 0.79 & 0.83 & 0.82 & 0.83 & 0.82 & 0.84 & 0.73 & 0.71 & 0.67 \\
-politics & 0.87 & 0.85 & 0.80 & 0.79 & 0.83 & 0.81 & 0.71 & 0.80 & 0.78 & 0.74 & 0.66 \\
-psychology & 0.84 & 0.85 & 0.78 & 0.77 & 0.75 & 0.76 & 0.80 & 0.77 & 0.72 & 0.71 & 0.66 \\
-\midrule
-macro F1 & 0.882 & 0.869 & 0.804 & 0.790 & 0.778 & 0.773 & 0.768 & 0.767 & 0.724 & 0.715 & 0.641 \\
-\bottomrule
-\end{tabular}
-\end{center}
-Models are ordered by test macro F1. Ens.\ is the ensemble, LR Logistic Regression, NB Naive Bayes, RF Random Forest, and (Bi)RNN the (bidirectional) SimpleRNN.
-
-\clearpage
-\section{Comparison Chart and Full Classification Reports}
-\label{app:reports}
-Figure~\ref{fig:compare} compares all models on the test set. The tables give the full classification report of each model: precision (P), recall (R), F1 and the number of test questions (N).
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.72\textwidth]{figures/model_comparison.png}
-\caption{Test accuracy and macro F1 of all models, sorted by macro F1.}
-\label{fig:compare}
-\end{figure}
-\begin{center}\footnotesize
-\begin{tabular}{lrccccccccc}
-\toprule
-& & \multicolumn{3}{c}{\textbf{Naive Bayes}} & \multicolumn{3}{c}{\textbf{Logistic Regression}} & \multicolumn{3}{c}{\textbf{Random Forest}} \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
-\textbf{Class} & \textbf{N} & P & R & F1 & P & R & F1 & P & R & F1 \\
-\midrule
-biology & 77 & 0.74 & 0.78 & 0.76 & 0.74 & 0.83 & 0.79 & 0.68 & 0.78 & 0.73 \\
-business & 75 & 0.77 & 0.67 & 0.71 & 0.76 & 0.76 & 0.76 & 0.62 & 0.69 & 0.65 \\
-chemistry & 52 & 0.76 & 0.90 & 0.82 & 0.76 & 0.96 & 0.85 & 0.83 & 0.94 & 0.88 \\
-computer science & 69 & 0.89 & 0.80 & 0.84 & 0.98 & 0.78 & 0.87 & 0.78 & 0.65 & 0.71 \\
-culture & 56 & 0.78 & 0.45 & 0.57 & 0.70 & 0.62 & 0.66 & 0.66 & 0.41 & 0.51 \\
-economics & 126 & 0.89 & 0.96 & 0.92 & 0.89 & 0.95 & 0.92 & 0.81 & 0.87 & 0.84 \\
-engineering & 27 & 0.85 & 0.41 & 0.55 & 0.71 & 0.44 & 0.55 & 0.47 & 0.33 & 0.39 \\
-geography & 33 & 0.71 & 0.52 & 0.60 & 0.70 & 0.85 & 0.77 & 0.62 & 0.61 & 0.62 \\
-health & 264 & 0.83 & 0.77 & 0.80 & 0.86 & 0.77 & 0.82 & 0.84 & 0.59 & 0.69 \\
-history & 158 & 0.84 & 0.85 & 0.85 & 0.94 & 0.88 & 0.91 & 1.00 & 0.82 & 0.90 \\
-law & 297 & 0.88 & 0.95 & 0.91 & 0.95 & 0.94 & 0.94 & 0.96 & 0.92 & 0.94 \\
-math & 180 & 0.85 & 0.88 & 0.87 & 0.84 & 0.94 & 0.89 & 0.73 & 0.93 & 0.82 \\
-other & 196 & 0.69 & 0.51 & 0.58 & 0.72 & 0.59 & 0.65 & 0.44 & 0.62 & 0.51 \\
-philosophy & 340 & 0.93 & 0.92 & 0.92 & 0.93 & 0.95 & 0.94 & 0.90 & 0.87 & 0.89 \\
-physics & 106 & 0.76 & 0.89 & 0.82 & 0.75 & 0.83 & 0.79 & 0.66 & 0.82 & 0.73 \\
-politics & 110 & 0.64 & 0.81 & 0.71 & 0.78 & 0.83 & 0.80 & 0.77 & 0.78 & 0.78 \\
-psychology & 192 & 0.74 & 0.88 & 0.80 & 0.75 & 0.82 & 0.78 & 0.75 & 0.69 & 0.72 \\
-\midrule
- accuracy & 2358 & & & 0.82 & & & 0.84 & & & 0.77 \\
-macro avg & 2358 & 0.80 & 0.76 & 0.77 & 0.81 & 0.81 & 0.80 & 0.74 & 0.73 & 0.72 \\
-weighted avg & 2358 & 0.82 & 0.82 & 0.81 & 0.84 & 0.84 & 0.84 & 0.79 & 0.77 & 0.77 \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{center}\footnotesize
-\begin{tabular}{lrccccccccc}
-\toprule
-& & \multicolumn{3}{c}{\textbf{SimpleRNN}} & \multicolumn{3}{c}{\textbf{GRU}} & \multicolumn{3}{c}{\textbf{LSTM}} \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
-\textbf{Class} & \textbf{N} & P & R & F1 & P & R & F1 & P & R & F1 \\
-\midrule
-biology & 77 & 0.58 & 0.69 & 0.63 & 0.78 & 0.56 & 0.65 & 0.74 & 0.62 & 0.68 \\
-business & 75 & 0.69 & 0.65 & 0.67 & 0.74 & 0.69 & 0.72 & 0.73 & 0.75 & 0.74 \\
-chemistry & 52 & 0.55 & 0.62 & 0.58 & 0.75 & 0.90 & 0.82 & 0.72 & 0.94 & 0.82 \\
-computer science & 69 & 0.59 & 0.57 & 0.58 & 0.80 & 0.77 & 0.79 & 0.83 & 0.70 & 0.76 \\
-culture & 56 & 0.34 & 0.41 & 0.37 & 0.52 & 0.62 & 0.57 & 0.58 & 0.55 & 0.57 \\
-economics & 126 & 0.77 & 0.83 & 0.80 & 0.83 & 0.92 & 0.87 & 0.88 & 0.90 & 0.89 \\
-engineering & 27 & 0.45 & 0.37 & 0.41 & 0.52 & 0.63 & 0.57 & 0.50 & 0.67 & 0.57 \\
-geography & 33 & 0.60 & 0.55 & 0.57 & 0.68 & 0.64 & 0.66 & 0.69 & 0.61 & 0.65 \\
-health & 264 & 0.75 & 0.60 & 0.66 & 0.76 & 0.78 & 0.77 & 0.82 & 0.77 & 0.79 \\
-history & 158 & 0.65 & 0.80 & 0.72 & 0.97 & 0.87 & 0.92 & 0.97 & 0.91 & 0.94 \\
-law & 297 & 0.88 & 0.80 & 0.84 & 0.96 & 0.89 & 0.92 & 0.94 & 0.94 & 0.94 \\
-math & 180 & 0.64 & 0.87 & 0.74 & 0.82 & 0.83 & 0.82 & 0.90 & 0.83 & 0.86 \\
-other & 196 & 0.49 & 0.50 & 0.49 & 0.64 & 0.62 & 0.63 & 0.61 & 0.63 & 0.62 \\
-philosophy & 340 & 0.85 & 0.84 & 0.84 & 0.93 & 0.94 & 0.93 & 0.90 & 0.96 & 0.93 \\
-physics & 106 & 0.67 & 0.67 & 0.67 & 0.79 & 0.89 & 0.84 & 0.82 & 0.84 & 0.83 \\
-politics & 110 & 0.68 & 0.65 & 0.66 & 0.78 & 0.82 & 0.80 & 0.80 & 0.82 & 0.81 \\
-psychology & 192 & 0.77 & 0.58 & 0.66 & 0.77 & 0.78 & 0.77 & 0.75 & 0.77 & 0.76 \\
-\midrule
- accuracy & 2358 & & & 0.70 & & & 0.81 & & & 0.82 \\
-macro avg & 2358 & 0.64 & 0.65 & 0.64 & 0.77 & 0.77 & 0.77 & 0.78 & 0.78 & 0.77 \\
-weighted avg & 2358 & 0.71 & 0.70 & 0.70 & 0.82 & 0.81 & 0.81 & 0.82 & 0.82 & 0.82 \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{center}\footnotesize
-\begin{tabular}{lrccccccccc}
-\toprule
-& & \multicolumn{3}{c}{\textbf{Bidirectional SimpleRNN}} & \multicolumn{3}{c}{\textbf{Bidirectional GRU}} & \multicolumn{3}{c}{\textbf{Bidirectional LSTM}} \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
-\textbf{Class} & \textbf{N} & P & R & F1 & P & R & F1 & P & R & F1 \\
-\midrule
-biology & 77 & 0.76 & 0.55 & 0.64 & 0.70 & 0.68 & 0.69 & 0.70 & 0.70 & 0.70 \\
-business & 75 & 0.68 & 0.67 & 0.68 & 0.76 & 0.79 & 0.77 & 0.80 & 0.76 & 0.78 \\
-chemistry & 52 & 0.71 & 0.71 & 0.71 & 0.69 & 0.90 & 0.78 & 0.71 & 0.92 & 0.80 \\
-computer science & 69 & 0.71 & 0.86 & 0.78 & 0.87 & 0.78 & 0.82 & 0.86 & 0.74 & 0.80 \\
-culture & 56 & 0.56 & 0.43 & 0.48 & 0.54 & 0.61 & 0.57 & 0.57 & 0.68 & 0.62 \\
-economics & 126 & 0.81 & 0.83 & 0.82 & 0.84 & 0.94 & 0.89 & 0.87 & 0.87 & 0.87 \\
-engineering & 27 & 0.63 & 0.44 & 0.52 & 0.57 & 0.59 & 0.58 & 0.75 & 0.56 & 0.64 \\
-geography & 33 & 0.61 & 0.67 & 0.64 & 0.63 & 0.67 & 0.65 & 0.71 & 0.76 & 0.74 \\
-health & 264 & 0.75 & 0.65 & 0.70 & 0.82 & 0.73 & 0.78 & 0.81 & 0.75 & 0.78 \\
-history & 158 & 0.93 & 0.84 & 0.88 & 0.95 & 0.91 & 0.93 & 0.94 & 0.89 & 0.92 \\
-law & 297 & 0.89 & 0.90 & 0.90 & 0.95 & 0.90 & 0.92 & 0.94 & 0.92 & 0.93 \\
-math & 180 & 0.79 & 0.82 & 0.80 & 0.83 & 0.88 & 0.86 & 0.82 & 0.90 & 0.86 \\
-other & 196 & 0.59 & 0.51 & 0.55 & 0.67 & 0.66 & 0.66 & 0.71 & 0.66 & 0.69 \\
-philosophy & 340 & 0.86 & 0.94 & 0.90 & 0.94 & 0.94 & 0.94 & 0.91 & 0.96 & 0.93 \\
-physics & 106 & 0.67 & 0.76 & 0.71 & 0.81 & 0.82 & 0.82 & 0.82 & 0.84 & 0.83 \\
-politics & 110 & 0.65 & 0.85 & 0.74 & 0.81 & 0.84 & 0.83 & 0.73 & 0.85 & 0.79 \\
-psychology & 192 & 0.68 & 0.73 & 0.71 & 0.73 & 0.77 & 0.75 & 0.81 & 0.73 & 0.77 \\
-\midrule
- accuracy & 2358 & & & 0.77 & & & 0.82 & & & 0.83 \\
-macro avg & 2358 & 0.72 & 0.71 & 0.71 & 0.77 & 0.79 & 0.78 & 0.79 & 0.79 & 0.79 \\
-weighted avg & 2358 & 0.76 & 0.77 & 0.76 & 0.83 & 0.82 & 0.82 & 0.83 & 0.83 & 0.83 \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{center}\footnotesize
-\begin{tabular}{lrcccccc}
-\toprule
-& & \multicolumn{3}{c}{\textbf{BERT Base}} & \multicolumn{3}{c}{\textbf{Ensemble}} \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-8}
-\textbf{Class} & \textbf{N} & P & R & F1 & P & R & F1 \\
-\midrule
-biology & 77 & 0.79 & 0.81 & 0.80 & 0.81 & 0.82 & 0.81 \\
-business & 75 & 0.86 & 0.84 & 0.85 & 0.86 & 0.85 & 0.86 \\
-chemistry & 52 & 0.80 & 0.94 & 0.87 & 0.82 & 0.96 & 0.88 \\
-computer science & 69 & 0.89 & 0.90 & 0.89 & 0.91 & 0.90 & 0.91 \\
-culture & 56 & 0.79 & 0.82 & 0.81 & 0.85 & 0.84 & 0.85 \\
-economics & 126 & 0.94 & 0.94 & 0.94 & 0.94 & 0.97 & 0.95 \\
-engineering & 27 & 0.85 & 0.63 & 0.72 & 0.94 & 0.63 & 0.76 \\
-geography & 33 & 0.83 & 0.73 & 0.77 & 0.87 & 0.82 & 0.84 \\
-health & 264 & 0.89 & 0.83 & 0.86 & 0.90 & 0.83 & 0.87 \\
-history & 158 & 0.97 & 0.94 & 0.95 & 0.97 & 0.94 & 0.96 \\
-law & 297 & 0.98 & 0.97 & 0.98 & 0.98 & 0.98 & 0.98 \\
-math & 180 & 0.95 & 0.96 & 0.95 & 0.93 & 0.96 & 0.95 \\
-other & 196 & 0.82 & 0.81 & 0.82 & 0.84 & 0.80 & 0.82 \\
-philosophy & 340 & 0.95 & 0.97 & 0.96 & 0.95 & 0.98 & 0.96 \\
-physics & 106 & 0.86 & 0.92 & 0.89 & 0.85 & 0.94 & 0.89 \\
-politics & 110 & 0.82 & 0.88 & 0.85 & 0.88 & 0.86 & 0.87 \\
-psychology & 192 & 0.83 & 0.86 & 0.85 & 0.82 & 0.86 & 0.84 \\
-\midrule
- accuracy & 2358 & & & 0.90 & & & 0.90 \\
-macro avg & 2358 & 0.87 & 0.87 & 0.87 & 0.89 & 0.88 & 0.88 \\
-weighted avg & 2358 & 0.90 & 0.90 & 0.90 & 0.91 & 0.90 & 0.90 \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\clearpage
 \section{All Tuning Runs}
 \label{app:tuning}
 All scores are on the validation set. Bold marks the selected run of each model.
@@ -662,33 +596,122 @@ Ensemble & BERT+TF-IDF & BERT weight=0.9 & 0.9088 & 0.8850 \\
 \end{center}
 
 \clearpage
-\section{Training Curves of the Recurrent Networks}
-\label{app:curves}
-Curves of the selected configuration of each network. Early stopping restores the weights from the epoch with the best validation accuracy.
-\begin{center}
-\includegraphics[width=0.49\textwidth]{figures/curve_simplernn.png}\hfill
-\includegraphics[width=0.49\textwidth]{figures/curve_bi_simplernn.png}\\[4mm]
-\includegraphics[width=0.49\textwidth]{figures/curve_gru.png}\hfill
-\includegraphics[width=0.49\textwidth]{figures/curve_bi_gru.png}\\[4mm]
-\includegraphics[width=0.49\textwidth]{figures/curve_lstm.png}\hfill
-\includegraphics[width=0.49\textwidth]{figures/curve_bi_lstm.png}
+\section{Full Classification Reports}
+\label{app:reports}
+The table give precision (P), recall (R) and F1 for each classes, with the number of test questions (N).
+\begin{center}\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrcccccccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Naive Bayes}} & \multicolumn{3}{c}{\textbf{Logistic Regression}} & \multicolumn{3}{c}{\textbf{Random Forest}} & \multicolumn{3}{c}{\textbf{BERT Base}} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}
+\textbf{Class} & \textbf{N} & P & R & F1 & P & R & F1 & P & R & F1 & P & R & F1 \\
+\midrule
+biology & 77 & 0.74 & 0.78 & 0.76 & 0.74 & 0.83 & 0.79 & 0.68 & 0.78 & 0.73 & 0.79 & 0.81 & 0.80 \\
+business & 75 & 0.77 & 0.67 & 0.71 & 0.76 & 0.76 & 0.76 & 0.62 & 0.69 & 0.65 & 0.86 & 0.84 & 0.85 \\
+chemistry & 52 & 0.76 & 0.90 & 0.82 & 0.76 & 0.96 & 0.85 & 0.83 & 0.94 & 0.88 & 0.80 & 0.94 & 0.87 \\
+computer science & 69 & 0.89 & 0.80 & 0.84 & 0.98 & 0.78 & 0.87 & 0.78 & 0.65 & 0.71 & 0.89 & 0.90 & 0.89 \\
+culture & 56 & 0.78 & 0.45 & 0.57 & 0.70 & 0.62 & 0.66 & 0.66 & 0.41 & 0.51 & 0.79 & 0.82 & 0.81 \\
+economics & 126 & 0.89 & 0.96 & 0.92 & 0.89 & 0.95 & 0.92 & 0.81 & 0.87 & 0.84 & 0.94 & 0.94 & 0.94 \\
+engineering & 27 & 0.85 & 0.41 & 0.55 & 0.71 & 0.44 & 0.55 & 0.47 & 0.33 & 0.39 & 0.85 & 0.63 & 0.72 \\
+geography & 33 & 0.71 & 0.52 & 0.60 & 0.70 & 0.85 & 0.77 & 0.62 & 0.61 & 0.62 & 0.83 & 0.73 & 0.77 \\
+health & 264 & 0.83 & 0.77 & 0.80 & 0.86 & 0.77 & 0.82 & 0.84 & 0.59 & 0.69 & 0.89 & 0.83 & 0.86 \\
+history & 158 & 0.84 & 0.85 & 0.85 & 0.94 & 0.88 & 0.91 & 1.00 & 0.82 & 0.90 & 0.97 & 0.94 & 0.95 \\
+law & 297 & 0.88 & 0.95 & 0.91 & 0.95 & 0.94 & 0.94 & 0.96 & 0.92 & 0.94 & 0.98 & 0.97 & 0.98 \\
+math & 180 & 0.85 & 0.88 & 0.87 & 0.84 & 0.94 & 0.89 & 0.73 & 0.93 & 0.82 & 0.95 & 0.96 & 0.95 \\
+other & 196 & 0.69 & 0.51 & 0.58 & 0.72 & 0.59 & 0.65 & 0.44 & 0.62 & 0.51 & 0.82 & 0.81 & 0.82 \\
+philosophy & 340 & 0.93 & 0.92 & 0.92 & 0.93 & 0.95 & 0.94 & 0.90 & 0.87 & 0.89 & 0.95 & 0.97 & 0.96 \\
+physics & 106 & 0.76 & 0.89 & 0.82 & 0.75 & 0.83 & 0.79 & 0.66 & 0.82 & 0.73 & 0.86 & 0.92 & 0.89 \\
+politics & 110 & 0.64 & 0.81 & 0.71 & 0.78 & 0.83 & 0.80 & 0.77 & 0.78 & 0.78 & 0.82 & 0.88 & 0.85 \\
+psychology & 192 & 0.74 & 0.88 & 0.80 & 0.75 & 0.82 & 0.78 & 0.75 & 0.69 & 0.72 & 0.83 & 0.86 & 0.85 \\
+\midrule
+accuracy & 2358 &  &  & 0.82 &  &  & 0.84 &  &  & 0.77 &  &  & 0.90 \\
+macro avg & 2358 & 0.80 & 0.76 & 0.77 & 0.81 & 0.81 & 0.80 & 0.74 & 0.73 & 0.72 & 0.87 & 0.87 & 0.87 \\
+weighted avg & 2358 & 0.82 & 0.82 & 0.81 & 0.84 & 0.84 & 0.84 & 0.79 & 0.77 & 0.77 & 0.90 & 0.90 & 0.90 \\
+\bottomrule
+\end{tabular}\\[3.5mm]
+\begin{tabular}{@{}lrcccccccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{SimpleRNN}} & \multicolumn{3}{c}{\textbf{GRU}} & \multicolumn{3}{c}{\textbf{LSTM}} & \multicolumn{3}{c}{\textbf{Ensemble}} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}
+\textbf{Class} & \textbf{N} & P & R & F1 & P & R & F1 & P & R & F1 & P & R & F1 \\
+\midrule
+biology & 77 & 0.58 & 0.69 & 0.63 & 0.78 & 0.56 & 0.65 & 0.74 & 0.62 & 0.68 & 0.81 & 0.82 & 0.81 \\
+business & 75 & 0.69 & 0.65 & 0.67 & 0.74 & 0.69 & 0.72 & 0.73 & 0.75 & 0.74 & 0.86 & 0.85 & 0.86 \\
+chemistry & 52 & 0.55 & 0.62 & 0.58 & 0.75 & 0.90 & 0.82 & 0.72 & 0.94 & 0.82 & 0.82 & 0.96 & 0.88 \\
+computer science & 69 & 0.59 & 0.57 & 0.58 & 0.80 & 0.77 & 0.79 & 0.83 & 0.70 & 0.76 & 0.91 & 0.90 & 0.91 \\
+culture & 56 & 0.34 & 0.41 & 0.37 & 0.52 & 0.62 & 0.57 & 0.58 & 0.55 & 0.57 & 0.85 & 0.84 & 0.85 \\
+economics & 126 & 0.77 & 0.83 & 0.80 & 0.83 & 0.92 & 0.87 & 0.88 & 0.90 & 0.89 & 0.94 & 0.97 & 0.95 \\
+engineering & 27 & 0.45 & 0.37 & 0.41 & 0.52 & 0.63 & 0.57 & 0.50 & 0.67 & 0.57 & 0.94 & 0.63 & 0.76 \\
+geography & 33 & 0.60 & 0.55 & 0.57 & 0.68 & 0.64 & 0.66 & 0.69 & 0.61 & 0.65 & 0.87 & 0.82 & 0.84 \\
+health & 264 & 0.75 & 0.60 & 0.66 & 0.76 & 0.78 & 0.77 & 0.82 & 0.77 & 0.79 & 0.90 & 0.83 & 0.87 \\
+history & 158 & 0.65 & 0.80 & 0.72 & 0.97 & 0.87 & 0.92 & 0.97 & 0.91 & 0.94 & 0.97 & 0.94 & 0.96 \\
+law & 297 & 0.88 & 0.80 & 0.84 & 0.96 & 0.89 & 0.92 & 0.94 & 0.94 & 0.94 & 0.98 & 0.98 & 0.98 \\
+math & 180 & 0.64 & 0.87 & 0.74 & 0.82 & 0.83 & 0.82 & 0.90 & 0.83 & 0.86 & 0.93 & 0.96 & 0.95 \\
+other & 196 & 0.49 & 0.50 & 0.49 & 0.64 & 0.62 & 0.63 & 0.61 & 0.63 & 0.62 & 0.84 & 0.80 & 0.82 \\
+philosophy & 340 & 0.85 & 0.84 & 0.84 & 0.93 & 0.94 & 0.93 & 0.90 & 0.96 & 0.93 & 0.95 & 0.98 & 0.96 \\
+physics & 106 & 0.67 & 0.67 & 0.67 & 0.79 & 0.89 & 0.84 & 0.82 & 0.84 & 0.83 & 0.85 & 0.94 & 0.89 \\
+politics & 110 & 0.68 & 0.65 & 0.66 & 0.78 & 0.82 & 0.80 & 0.80 & 0.82 & 0.81 & 0.88 & 0.86 & 0.87 \\
+psychology & 192 & 0.77 & 0.58 & 0.66 & 0.77 & 0.78 & 0.77 & 0.75 & 0.77 & 0.76 & 0.82 & 0.86 & 0.84 \\
+\midrule
+accuracy & 2358 &  &  & 0.70 &  &  & 0.81 &  &  & 0.82 &  &  & 0.90 \\
+macro avg & 2358 & 0.64 & 0.65 & 0.64 & 0.77 & 0.77 & 0.77 & 0.78 & 0.78 & 0.77 & 0.89 & 0.88 & 0.88 \\
+weighted avg & 2358 & 0.71 & 0.70 & 0.70 & 0.82 & 0.81 & 0.81 & 0.82 & 0.82 & 0.82 & 0.91 & 0.90 & 0.90 \\
+\bottomrule
+\end{tabular}\\[3.5mm]
+\begin{tabular}{@{}lrccccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Bi-SimpleRNN}} & \multicolumn{3}{c}{\textbf{Bi-GRU}} & \multicolumn{3}{c}{\textbf{Bi-LSTM}} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\textbf{Class} & \textbf{N} & P & R & F1 & P & R & F1 & P & R & F1 \\
+\midrule
+biology & 77 & 0.76 & 0.55 & 0.64 & 0.70 & 0.68 & 0.69 & 0.70 & 0.70 & 0.70 \\
+business & 75 & 0.68 & 0.67 & 0.68 & 0.76 & 0.79 & 0.77 & 0.80 & 0.76 & 0.78 \\
+chemistry & 52 & 0.71 & 0.71 & 0.71 & 0.69 & 0.90 & 0.78 & 0.71 & 0.92 & 0.80 \\
+computer science & 69 & 0.71 & 0.86 & 0.78 & 0.87 & 0.78 & 0.82 & 0.86 & 0.74 & 0.80 \\
+culture & 56 & 0.56 & 0.43 & 0.48 & 0.54 & 0.61 & 0.57 & 0.57 & 0.68 & 0.62 \\
+economics & 126 & 0.81 & 0.83 & 0.82 & 0.84 & 0.94 & 0.89 & 0.87 & 0.87 & 0.87 \\
+engineering & 27 & 0.63 & 0.44 & 0.52 & 0.57 & 0.59 & 0.58 & 0.75 & 0.56 & 0.64 \\
+geography & 33 & 0.61 & 0.67 & 0.64 & 0.63 & 0.67 & 0.65 & 0.71 & 0.76 & 0.74 \\
+health & 264 & 0.75 & 0.65 & 0.70 & 0.82 & 0.73 & 0.78 & 0.81 & 0.75 & 0.78 \\
+history & 158 & 0.93 & 0.84 & 0.88 & 0.95 & 0.91 & 0.93 & 0.94 & 0.89 & 0.92 \\
+law & 297 & 0.89 & 0.90 & 0.90 & 0.95 & 0.90 & 0.92 & 0.94 & 0.92 & 0.93 \\
+math & 180 & 0.79 & 0.82 & 0.80 & 0.83 & 0.88 & 0.86 & 0.82 & 0.90 & 0.86 \\
+other & 196 & 0.59 & 0.51 & 0.55 & 0.67 & 0.66 & 0.66 & 0.71 & 0.66 & 0.69 \\
+philosophy & 340 & 0.86 & 0.94 & 0.90 & 0.94 & 0.94 & 0.94 & 0.91 & 0.96 & 0.93 \\
+physics & 106 & 0.67 & 0.76 & 0.71 & 0.81 & 0.82 & 0.82 & 0.82 & 0.84 & 0.83 \\
+politics & 110 & 0.65 & 0.85 & 0.74 & 0.81 & 0.84 & 0.83 & 0.73 & 0.85 & 0.79 \\
+psychology & 192 & 0.68 & 0.73 & 0.71 & 0.73 & 0.77 & 0.75 & 0.81 & 0.73 & 0.77 \\
+\midrule
+accuracy & 2358 &  &  & 0.77 &  &  & 0.82 &  &  & 0.83 \\
+macro avg & 2358 & 0.72 & 0.71 & 0.71 & 0.77 & 0.79 & 0.78 & 0.79 & 0.79 & 0.79 \\
+weighted avg & 2358 & 0.76 & 0.77 & 0.76 & 0.83 & 0.82 & 0.82 & 0.83 & 0.83 & 0.83 \\
+\bottomrule
+\end{tabular}
 \end{center}
 
 \clearpage
-\section{Confusion Matrices of the Other Models}
+\section{Other Confusion Matrices and Comparison Chart}
 \label{app:cm}
+The matrices of BERT and SimpleRNN are in Figure~\ref{fig:cm}. Figure~\ref{fig:compare} compares the overall scores of all models.
 \begin{center}
-\includegraphics[width=0.495\textwidth]{figures/cm_ensemble.png}\hfill
-\includegraphics[width=0.495\textwidth]{figures/cm_logistic_regression.png}\\[3mm]
-\includegraphics[width=0.495\textwidth]{figures/cm_naive_bayes.png}\hfill
-\includegraphics[width=0.495\textwidth]{figures/cm_random_forest.png}\\[3mm]
-\includegraphics[width=0.495\textwidth]{figures/cm_bi_simplernn.png}\hfill
-\includegraphics[width=0.495\textwidth]{figures/cm_gru.png}
+\includegraphics[width=0.47\textwidth]{figures/cm_ensemble.png}\hfill
+\includegraphics[width=0.47\textwidth]{figures/cm_logistic_regression.png}\\[2mm]
+\includegraphics[width=0.47\textwidth]{figures/cm_naive_bayes.png}\hfill
+\includegraphics[width=0.47\textwidth]{figures/cm_random_forest.png}\\[2mm]
+\includegraphics[width=0.47\textwidth]{figures/cm_bi_simplernn.png}\hfill
+\includegraphics[width=0.47\textwidth]{figures/cm_gru.png}
 
 \clearpage
-\includegraphics[width=0.495\textwidth]{figures/cm_lstm.png}\hfill
-\includegraphics[width=0.495\textwidth]{figures/cm_bi_gru.png}\\[3mm]
-\includegraphics[width=0.495\textwidth]{figures/cm_bi_lstm.png}
+\includegraphics[width=0.47\textwidth]{figures/cm_lstm.png}\hfill
+\includegraphics[width=0.47\textwidth]{figures/cm_bi_gru.png}\\[2mm]
+\includegraphics[width=0.47\textwidth]{figures/cm_bi_lstm.png}
 \end{center}
+\begin{figure}[!h]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/model_comparison.png}
+\caption{Test accuracy and macro F1 of all models, sorted by macro F1.}
+\label{fig:compare}
+\end{figure}
 
 \end{document}
